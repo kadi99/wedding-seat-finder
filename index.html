@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dilunika and Bumindu</title>
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display&family=Great+Vibes&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Playfair Display", serif;
+      text-align: center;
+      color: #333;
+
+      background-image: url("floral-bg.png");
+      background-repeat: no-repeat;
+      background-position: top center;
+      background-size: 100% 100%;
+      background-attachment: fixed;
+      background-color: #f9f2f5;
+
+      display: flex;
+      justify-content: center;
+      align-items: flex-start; /* ✅ important: do NOT vertically center */
+      padding: 22px 16px 40px;
+      box-sizing: border-box;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 520px;
+      box-sizing: border-box;
+
+      /* ✅ move content into the empty top area */
+      margin-top: clamp(30px, 30vh, 110px);
+      padding: 0 0 40px;
+    }
+
+    /* ✅ title gets a subtle readable chip (not a big white box) */
+    .titleWrap {
+      display: inline-block;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.35);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+      margin: 0 0 14px;
+    }
+
+    h1 {
+      font-family: "Great Vibes", cursive;
+      font-size: 56px;
+      font-weight: normal;
+      margin: 0;
+      color: #555;
+      line-height: 1.05;
+    }
+
+    .hero {
+      margin: 10px auto 18px;
+      max-width: 380px;
+    }
+
+    .hero img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 14px;
+      box-shadow: 0 10px 22px rgba(0,0,0,0.12);
+    }
+
+    .find-seat {
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin: 14px 0 12px;
+      color: #777;
+    }
+
+    input {
+      width: 100%;
+      max-width: 340px;
+      padding: 14px 10px;
+      font-size: 16px;
+      border: none;
+      border-bottom: 1px solid rgba(60,60,60,0.5);
+      background: transparent;
+      text-align: center;
+      outline: none;
+      color: #333;
+      box-sizing: border-box;
+    }
+
+    .suggestions {
+      width: 100%;
+      max-width: 340px;
+      margin: 10px auto 0;
+      text-align: left;
+      border-radius: 10px;
+      overflow: hidden;
+
+      background: rgba(255,255,255,0.65);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+      display: none;
+    }
+
+    .suggestion {
+      padding: 12px 14px;
+      font-size: 15px;
+      cursor: pointer;
+      line-height: 1.25;
+    }
+
+    .suggestion:hover {
+      background: rgba(255,255,255,0.5);
+    }
+
+    .result {
+      margin-top: 18px;
+      font-size: 18px;
+      color: #444;
+    }
+
+    .footer {
+      margin-top: 26px;
+      font-size: 12px;
+      letter-spacing: 1px;
+      color: #666;
+      line-height: 1.7;
+    }
+
+    /* Mobile: show the full artwork so butterflies don’t get cropped */
+    @media (max-width: 768px) {
+      body {
+        background-size: contain;      /* ✅ keeps butterflies visible */
+        background-position: top center;
+        background-size: auto 100%;
+      }
+
+      h1 {
+        font-size: 42px;
+      }
+
+      .hero {
+        max-width: 320px;
+      }
+
+      .container {
+        margin-top: clamp(24px, 8vh, 70px);
+      }
+      .viewport-center {
+    min-height: 80vh; /* slightly above center for better feel */
+  }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+
+    <div class="titleWrap">
+      <h1>Dilunika and Bumindu</h1>
+    </div>
+
+    <div class="hero">
+      <img src="couple.jpg" alt="Couple photo">
+    </div>
+
+    <div class="find-seat">Find Your Seat</div>
+
+    <input
+      type="text"
+      id="guestName"
+      placeholder="Enter your name"
+      oninput="showSuggestions()"
+      autocomplete="off"
+    />
+
+    <div id="suggestions" class="suggestions"></div>
+    <div id="result" class="result"></div>
+
+    <div class="footer">
+      16th March 2026<br>
+      DoubleTree by Hilton Weerawila Rajawarna Resort
+    </div>
+
+  </div>
+
+  <script>
+  // 1) Put your published CSV link here
+  const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSGJjwPAZ1Rg0Y6tkyZMhE-Ysx3eRrelKy5VV-j5a2fmEQMGevHyolgmFJYOthMWucwGsOwnXtQ7yR0/pub?gid=0&single=true&output=csv";
+
+  // Make it global so you can type `guests` in console
+  window.guests = {};
+
+  async function loadGuests() {
+    console.log("Loading guest list from:", SHEET_CSV_URL);
+
+    try {
+      const res = await fetch(SHEET_CSV_URL, { cache: "no-store" });
+      console.log("Fetch status:", res.status, res.statusText);
+
+      const text = await res.text();
+      console.log("First 200 chars of response:\n", text.slice(0, 200));
+
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      console.log("Total lines:", lines.length);
+      console.log("Header line:", lines[0] || "(none)");
+
+      // Expect header: name,table (but we won't rely on it)
+      let count = 0;
+
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i];
+
+        // Support comma or tab or semicolon just in case
+        let parts = line.split(",");
+        if (parts.length < 2) parts = line.split(";");
+        if (parts.length < 2) parts = line.split("\t");
+        if (parts.length < 2) continue;
+
+        const name = parts[0].trim().toLowerCase();
+        const table = parts.slice(1).join(",").trim(); // keeps commas in table text if any
+
+        if (name && table) {
+          window.guests[name] = table;
+          count++;
+        }
+      }
+
+      console.log("Parsed guests:", count);
+      if (count === 0) {
+        console.warn("No guests parsed. Likely wrong link or CSV format.");
+      }
+    } catch (e) {
+      console.error("Failed to load guest list:", e);
+    }
+  }
+
+  loadGuests();
+  setInterval(loadGuests, 10000);
+</script>
+
+
+  <script>
+    function showSuggestions() {
+      const inputEl = document.getElementById("guestName");
+      const input = inputEl.value.trim().toLowerCase();
+
+      const suggestionsBox = document.getElementById("suggestions");
+      const result = document.getElementById("result");
+
+      suggestionsBox.innerHTML = "";
+      result.innerText = "";
+
+      if (input.length < 2) {
+        suggestionsBox.style.display = "none";
+        return;
+      }
+
+      if (!Object.keys(guests).length) {
+  suggestionsBox.style.display = "none";
+  return;
+}
+
+
+      const matches = Object.keys(guests)
+        .filter(name => name.includes(input))
+        .slice(0, 8);
+
+      if (matches.length === 0) {
+        suggestionsBox.style.display = "none";
+        return;
+      }
+
+      suggestionsBox.style.display = "block";
+
+      matches.forEach(name => {
+        const div = document.createElement("div");
+        div.className = "suggestion";
+        div.innerText = name;
+
+        div.onclick = () => {
+          inputEl.value = name;
+          suggestionsBox.style.display = "none";
+          suggestionsBox.innerHTML = "";
+          result.innerText = "Your table number is " + guests[name];
+        };
+
+        suggestionsBox.appendChild(div);
+      });
+    }
+  </script>
+
+</body>
+</html>
